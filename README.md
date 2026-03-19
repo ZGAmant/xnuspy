@@ -2,66 +2,55 @@
 
 ![alt text](https://github.com/jsherman212/xnuspy/blob/master/open1_hook.png)
 
-<sup>Output from the kernel log after compiling and running `example/open1_hook.c`</sup>
+<sup>编译和运行后从内核日志输出 `example/open1_hook.c`</sup>
 
-xnuspy is a pongoOS module that installs a new system call, `xnuspy_ctl`,
-which allows you to hook kernel functions from userspace. It supports iOS 13.x,
-iOS 14.x, and iOS 15.x on checkra1n 0.12.2 and up. 4K devices are not supported.
+xnuspy 是一个 pongoOS 模块，它安装了一个新的系统调用 `xnuspy_ctl`，
 
-This module completely neuters KTRR/KPP and makes it possible to create
-RWX memory inside EL1. Do not use this on your daily driver.
+允许您从用户空间挂钩内核函数。它支持 iOS 13.x、iOS 14.x 和 iOS 15.x 在 checkra1n 0.12.2 及以上版本。不支持 4K 设备。
 
-Requires `libusb`: `brew install libusb`
+此模块完全削弱了KTRR/KPP，并使得在EL1中创建RWX内存成为可能。不要在日常开发中使用此功能。
 
-# Building
-Run `make` in the top level directory. It'll build the loader and the module.
+需要 `libusb`: `brew install libusb`
 
-### Build Options
-Add these before `make`.
+# 编译
+运行 `make` 在顶级目录中。它将构建加载器和模块。
+
+### 构建选项
+在这些之前添加 `make`.
 
 - `XNUSPY_DEBUG=1`
-	- Send debug output from xnuspy to the kernel log (`kprintf`).
+	- 将xnuspy的调试输出发送到内核日志 (`kprintf`).
 - `XNUSPY_SERIAL=1`
-	- Send debug output from xnuspy to `IOLog`.
+	- 发送xnuspy的调试输出到 `IOLog`.
 - `XNUSPY_LEAKED_PAGE_LIMIT=n`
-	- Set the number of pages xnuspy is allowed to leak before its garbage
-collection thread starts deallocating them. Default is `64`. More info can
-be found under [Debugging Kernel Panics](#debugging-kernel-panics).
+	- 设置xnuspy在垃圾回收线程开始释放它们之前允许泄露的页面数。默认值为`64`。更多信息可以在以下位置找到 [Debugging Kernel Panics](#debugging-kernel-panics).
 - `XNUSPY_TRAMP_PAGES=n`
-	- Set the number of pages xnuspy will reserve for its trampoline structures.
-Default is 1. More info can be found under [Limits](#limits).
+	- 设置xnuspy为其蹦床结构保留的页面数。默认为1。更多信息可以在以下位置找到： [Limits](#limits).
 
-`XNUSPY_DEBUG` and `XNUSPY_SERIAL` do not depend on each other.
+`XNUSPY_DEBUG` 和 `XNUSPY_SERIAL` 不要相互依赖。
 
-# Usage
-After you've built everything, have checkra1n boot your device to a pongo
-shell: `/Applications/checkra1n.app/Contents/MacOS/checkra1n -p`
+#使用
 
-In the same directory you built the loader and the module, do
-`loader/loader module/xnuspy`. After doing that, xnuspy will do its thing and
-in a few seconds your device will boot. `loader` will wait a couple more
-seconds after issuing `xnuspy-getkernelv` in case SEPROM needs to be exploited.
+在构建好所有内容后，使用checkra1n启动设备进入pongo shell: `/Applications/checkra1n.app/Contents/MacOS/checkra1n -p`
 
-# Known Issues
-Sometimes a couple of my phones would get stuck at "Booting" after checkra1n's KPF
-runs. I have yet to figure out what causes this, but if it happens, try again.
-Also, if the device hangs after `bootx`, try again. Finally, marking the
-compiled `xnuspy_ctl` code as executable on my iPhone X running iOS 13.3.1 is
-a bit spotty, but succeeds 100% of the time on my other phones. If you panic
-with a kernel instruction fetch abort when you execute your hook program,
-try again.
+在同一目录下，你构建了加载器和模块，请执行以下操作：
+`loader/loader module/xnuspy`. 完成那之后，xnuspy 将执行其操作，几秒钟后您的设备将启动. `loader` 再等待几秒钟后`xnuspy-getkernelv` in case SEPROM needs to be exploited.
+
+# 已知问题
+
+有时我的几部手机在运行checkra1n的KPF后会在“启动”界面卡住。我还没有找出原因，但如果发生这种情况，请再试一次。
+
+另外，如果设备在`bootx`后挂起，请再试一次。最后，在我的iPhone X上运行iOS 13.3.1并将编译的`xnuspy_ctl`代码标记为可执行时，效果有点不稳定，但在我其他手机上100%成功。如果你在执行钩子程序时遇到内核指令检索中止，请再试一次。
 
 # xnuspy_ctl
-xnuspy will patch an `enosys` system call to point to `xnuspy_ctl_tramp`.
-This is a small trampoline which marks the compiled `xnuspy_ctl` code as
-executable and branches to it. You can find `xnuspy_ctl`'s implementation at
-`module/el1/xnuspy_ctl/xnuspy_ctl.c` and examples in the `example` directory.
 
-Inside `include/xnuspy/` is `xnuspy_ctl.h`, a header which defines constants
-for `xnuspy_ctl`. It is meant to be included in all programs which hook
-kernel functions.
+xnuspy 将修补一个 `enosys` 系统调用，使其指向 `xnuspy_ctl_tramp`。
 
-You can use `sysctlbyname` to figure out which system call was patched:
+这是一个小的跳板，它将编译的 `xnuspy_ctl` 代码标记为可执行，并跳转到它。您可以在 `module/el1/xnuspy_ctl/xnuspy_ctl.c` 找到 `xnuspy_ctl` 的实现，在 `example` 目录中找到示例。
+
+在 `include/xnuspy/` 中是 `xnuspy_ctl.h`，这是一个头文件，用于定义 `xnuspy_ctl` 的常量。它旨在包含在所有挂钩内核函数的程序中。
+
+您可以使用`sysctlbyname`来找出哪个系统调用被修补：
 
 ```
 size_t oldlen = sizeof(long);
@@ -69,83 +58,69 @@ long SYS_xnuspy_ctl = 0;
 sysctlbyname("kern.xnuspy_ctl_callnum", &SYS_xnuspy_ctl, &oldlen, NULL, 0);
 ```
 
-This system call takes four arguments, `flavor`, `arg1`, `arg2`, and `arg3`.
-The flavor can either be `XNUSPY_CHECK_IF_PATCHED`, `XNUSPY_INSTALL_HOOK`,
-`XNUSPY_REGISTER_DEATH_CALLBACK`, `XNUSPY_CALL_HOOKME`, `XNUSPY_CACHE_READ`,
-`XNUSPY_KREAD`, `XNUSPY_KWRITE`, or `XNUSPY_GET_CURRENT_THREAD`.
-The meaning of the next three arguments depend on the flavor.
+这个系统调用接受四个参数，`flavor`、`arg1`、`arg2` 和 `arg3`。
+
+`flavor` 可以是 `XNUSPY_CHECK_IF_PATCHED`、`XNUSPY_INSTALL_HOOK`、`XNUSPY_REGISTER_DEATH_CALLBACK`、`XNUSPY_CALL_HOOKME`、`XNUSPY_CACHE_READ`、`XNUSPY_KREAD`、`XNUSPY_KWRITE` 或 `XNUSPY_GET_CURRENT_THREAD`。
+
+下一个三个参数的含义取决于 `flavor`。
 
 ## `XNUSPY_CHECK_IF_PATCHED`
-This exists so you can check if `xnuspy_ctl` is present. Invoking it with this
-flavor will cause it to return `999`. The values of the other arguments are
-ignored.
+
+这个存在是为了你可以检查`xnuspy_ctl`是否存在。使用这个风味调用它将导致它返回`999`。其他参数的值将被忽略。
 
 ## `XNUSPY_INSTALL_HOOK`
-I designed this flavor to match [`MSHookFunction`](http://www.cydiasubstrate.com/api/c/MSHookFunction/)'s API.
-`arg1` is the *UNSLID* address of the kernel function you wish to hook. If you
-supply a slid address, you will most likely panic. `arg2` is a pointer to your
-ABI-compatible replacement function. `arg3` is a pointer for `xnuspy_ctl` to
-`copyout` the address of a trampoline that represents the original kernel
-function. This can be `NULL` if you don't intend to call the original.
+
+我设计了这种风味以匹配`MSHookFunction`的API。
+
+`arg1`是你想要挂钩的内核函数的*未滑动*地址。如果你提供一个滑动地址，你很可能会崩溃。`arg2`是你ABI兼容的替换函数的指针。`arg3`是`xnuspy_ctl`的指针，用于`copyout`代表原始内核函数的跳板地址。如果你不打算调用原始函数，这可以设置为`NULL`。
 
 ## `XNUSPY_REGISTER_DEATH_CALLBACK`
-This flavor allows you to register an optional "death callback", a function xnuspy
-will call when your hook program exits. It gives you a chance to clean up anything
-you created from your kernel hooks. If you created any kernel threads, you would
-tell them to terminate in this function.
 
-Your callback is not invoked asynchronously, so if you block, you're preventing
-xnuspy's garbage collection thread from executing.
+此选项允许您注册一个可选的“死亡回调”，当您的钩子程序退出时，xnuspy会调用此函数。这给了您一个清理从内核钩子创建的任何内容的机会。如果您创建了任何内核线程，您会在这个函数中告诉它们终止。
 
-`arg1` is a pointer to your callback function. The values of the other arguments
-are ignored.
+您的回调函数不是异步调用的，所以如果您阻塞，您将阻止
 
-## `XNUSPY_CALL_HOOKME`
-`hookme` is a small assembly stub which xnuspy exports through the xnuspy cache
-for you to hook. Invoking `xnuspy_ctl` with this flavor will cause `hookme` to
-get called, providing a way for you to easily gain kernel code execution without
-having to hook an actual kernel function.
+xnuspy的垃圾回收线程执行。
 
-`arg1` is an argument that will be passed to `hookme` when it is invoked.
-This can be `NULL`.
+`arg1` 是指向您的回调函数的指针。其他参数的值将被忽略。
+
+##`XNUSPY_CALL_HOOKME`
+
+`hookme` 是一个小的汇编存根，xnuspy 通过 xnuspy 缓存导出供您挂钩。使用此风味调用 `xnuspy_ctl` 将导致调用 `hookme`，为您提供一个轻松获取内核代码执行的方法，而无需挂钩实际的内核函数。
+
+`arg1` 是在调用 `hookme` 时传递给它的参数。这可以是 `NULL`。
 
 ## `XNUSPY_CACHE_READ`
-This flavor gives you a way to read from the xnuspy cache. It contains many useful
-things like `kprintf`, `current_proc`, `kernel_thread_start`, some libc functions,
-and the kernel slide so you don't have to find them yourself. For a complete list
-of cache IDs, check out `example/xnuspy_ctl.h`. 
 
-`arg1` is one of the cache IDs defined in `xnuspy_ctl.h` and `arg2` is a
-pointer for `xnuspy_ctl` to `copyout` the address or value of what you requested.
-The values of the other arguments are ignored.
+这个功能允许您从xnuspy缓存中读取。它包含许多有用的内容，如`kprintf`、`current_proc`、`kernel_thread_start`、一些libc函数以及内核滑动，这样您就无需自己寻找它们。要查看完整的缓存ID列表，请查看`example/xnuspy_ctl.h`。
+
+`arg1`是`xnuspy_ctl.h`中定义的缓存ID之一，而`arg2`是`xnuspy_ctl`的指针，用于将您请求的地址或值`copyout`。
+
+其他参数的值将被忽略。
 
 ## `XNUSPY_KREAD`
-This flavor gives you an easy way to read kernel memory from userspace without
-tfp0.
 
-`arg1` is a kernel virtual address, `arg2` is the address of a userspace buffer,
-and `arg3` is the size of that userspace buffer. `arg3` bytes will be written
-from `arg1` to `arg2`.
+这个版本提供了一个从用户空间读取内核内存的简单方法，无需tfp0。
+
+`arg1`是内核虚拟地址，`arg2`是用户空间缓冲区的地址，`arg3`是该用户空间缓冲区的大小。将从`arg1`写入`arg3`字节到`arg2`。
 
 ## `XNUSPY_KWRITE`
-This flavor gives you an easy way to write to kernel memory from userspace without
-tfp0.
 
-`arg1` is a kernel virtual address, `arg2` is the address of a userspace buffer,
-and `arg3` is the size of that userspace buffer. `arg3` bytes will be written
-from `arg2` to `arg1`.
+这个版本提供了一个简单的方法，从用户空间写入内核内存而不需要tfp0。
+
+`arg1`是内核虚拟地址，`arg2`是用户空间缓冲区的地址，`arg3`是该用户空间缓冲区的大小。将从`arg2`写入`arg3`字节到`arg1`。
 
 ## `XNUSPY_GET_CURRENT_THREAD`
-This flavor provides userspace the kernel address of the calling thread.
 
-`arg1` is a pointer for `xnuspy_ctl` to `copyout` the return value of
-`current_thread`. The values of the other arguments are ignored.
+此版本为用户空间提供调用线程的内核地址。
 
-### Errors
-For all flavors except `XNUSPY_CHECK_IF_PATCHED`, `0` is returned on success.
-Upon error, `-1` is returned and `errno` is set. `XNUSPY_CHECK_IF_PATCHED`
-does not return any errors. XNU's `mach_to_bsd_errno` is used to convert a
-`kern_return_t` to the appropriate `errno`. 
+`arg1` 是 `xnuspy_ctl` 的指针，用于 `copyout` `current_thread` 的返回值。其他参数的值被忽略。
+
+### 错误
+
+对于除 `XNUSPY_CHECK_IF_PATCHED` 之外的所有版本，成功时返回 `0`。
+
+出错时返回 `-1` 并设置 `errno`。`XNUSPY_CHECK_IF_PATCHED` 不返回任何错误。使用 XNU 的 `mach_to_bsd_errno` 将 `kern_return_t` 转换为适当的 `errno`。
 
 #### Errors Pertaining to `XNUSPY_INSTALL_HOOK`
 `errno` is set to...
