@@ -170,7 +170,7 @@ and you'll have to figure out another kernel function to hook.
 
 If this flavor returns an error, `hookme` was not called.
 
-#### Errors Pertaining to `XNUSPY_CACHE_READ`
+#### 相关于`XNUSPY_CACHE_READ`的错误
 `errno` is set to...
 - `EINVAL` if:
   - The constant denoted by `arg1` does not represent anything in the cache.
